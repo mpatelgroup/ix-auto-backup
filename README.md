@@ -154,3 +154,8 @@ tests\IXAutoBackup.UiCheck\       # loads every window, drives the task editor
 - Restore browser UI inside the main app (streaming extraction already ships as `ArchiveExtractor`, and the standalone decryptor uses it)
 - Windows service mode (run without a logged-in session)
 - Email notifications, retention pruning of old run folders
+## Licence Key
+
+IXAB1.eyJJZCI6IjUxMDBkY2M1OGE2NzQxYTY5NTVhN2M5NTBlM2FjMTMwIiwiTGljZW5zZWUiOiJJWCBTeXN0ZW1zIiwiRW1haWwiOiJzYWxlc0BpeHN5c3RlbXMuaW4iLCJJc3N1ZWRVdGMiOiIyMDI2LTEyLTE3VDEwOjUwOjI3LjI3NzczM1oiLCJFeHBpcmVzVXRjIjoiMjAyNy0xMi0xN1QxMDo1MDoyNy4yNzc3MzNaIiwiUGxhbiI6IlBybyJ9.fCN2N7ywmobq9S1bDx63csG7WY8eudSRiTSb1G1yzbZQxlCjxYM4rptX2eYyNtI9jO0TGQgplcGXZvCe5kIQZiplg4QMzrqKJIb2YpI3hBBpnSessKL8Ci5knDwOZ4E/bnhONRGlsZ5aGQjuGg6QehiCH9G+NCqlGbmaqEj5N6RhBFFrn2SvxXk9CB0HZE7pP21AE5omtlWBULyvcWZzScRRFcuBUI7uVCQGp8Z90ACipwAaQ4CYIdA7Deahleq8xNO8dA7AFjWP6Fi6dzIUg+k+QEB7uzXyEfDF/PoHth3U1OkCuK/nFdAEqzk1HPHI81NVaY24nSBjXfn3zSlCng==
+<img width="81" height="25" alt="image" src="https://github.com/user-attachments/assets/168cbfda-9c5d-4ee2-a3df-12ac3d2202c9" />
+
