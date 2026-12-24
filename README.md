@@ -68,6 +68,30 @@ dotnet publish src\IXAutoBackup.App -c Release -r win-x64 --self-contained true
 dotnet publish src\IXAutoBackup.Decryptor -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
 ```
 
+## Publishing an update
+
+Every installed copy checks [GitHub Releases](https://github.com/mpatelgroup/ix-auto-backup/releases)
+~25 s after start and once a day (or tray menu → *Check for updates*), downloads the
+matching exe, verifies its SHA-256, swaps it in without admin rights and restarts —
+never interrupting a running backup. To ship a new version:
+
+1. Bump `<Version>` in `src\IXAutoBackup.App\IXAutoBackup.App.csproj` (and the decryptor).
+2. Run both test suites (SmokeTest, UiCheck) and fix anything red.
+3. Publish single-file builds for **both** architectures and stage the release assets —
+   the updater picks the asset named for the machine, so the names are part of the contract:
+   * `IXAutoBackup-x64.exe` ← `-r win-x64` single-file publish of the App
+   * `IXAutoBackup-x86.exe` ← `-r win-x86` single-file publish of the App
+   * optional zips (single/portable/decryptor) for manual downloads
+4. Commit + push, then create the release:
+
+```powershell
+gh release create vX.Y.Z <assets...> --title "IX Auto Backup vX.Y.Z" --notes-file notes.md
+```
+
+GitHub publishes a `sha256:` digest for every asset; the updater verifies it (plus
+size and PE header) before swapping. Portable (folder) installs are not swapped —
+they get a link to the releases page instead.
+
 ## Licensing (trial + paid plan)
 
 - **Trial:** 30 days from first launch with every feature unlocked (`%APPDATA%\IXAutoBackup\first-run.txt`).
