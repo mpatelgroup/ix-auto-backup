@@ -1,0 +1,14 @@
+# build output
+bin/
+obj/
+dist/
+TestResults/
+
+# never distribute signing material or issued customer keys
+license/
+
+# IDE / user state
+.vs/
+*.user
+*.suo
+*.binlog

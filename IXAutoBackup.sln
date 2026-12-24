@@ -1,0 +1,50 @@
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "IXAutoBackup.Core", "src\IXAutoBackup.Core\IXAutoBackup.Core.csproj", "{6B1F3A52-9C41-4E77-8D2A-1F0E5C7B9A31}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "IXAutoBackup.App", "src\IXAutoBackup.App\IXAutoBackup.App.csproj", "{7C2E4B63-8D52-4F88-9E3B-2A1F6D8C0B42}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "IXAutoBackup.SmokeTest", "tests\IXAutoBackup.SmokeTest\IXAutoBackup.SmokeTest.csproj", "{8D3F5C74-9E63-4A99-AF4C-3B207E9D1C53}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{78A1BF9F-3B3F-46F0-A861-672CAA8D4804}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IXAutoBackup.UiCheck", "tests\IXAutoBackup.UiCheck\IXAutoBackup.UiCheck.csproj", "{A537CB4F-996A-4781-A22A-D24859B2EDC6}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "IXAutoBackup.Decryptor", "src\IXAutoBackup.Decryptor\IXAutoBackup.Decryptor.csproj", "{3D8E2F14-6B7A-4C51-9E2D-5F8A1B0C7D64}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{6B1F3A52-9C41-4E77-8D2A-1F0E5C7B9A31}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B1F3A52-9C41-4E77-8D2A-1F0E5C7B9A31}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B1F3A52-9C41-4E77-8D2A-1F0E5C7B9A31}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B1F3A52-9C41-4E77-8D2A-1F0E5C7B9A31}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7C2E4B63-8D52-4F88-9E3B-2A1F6D8C0B42}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7C2E4B63-8D52-4F88-9E3B-2A1F6D8C0B42}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7C2E4B63-8D52-4F88-9E3B-2A1F6D8C0B42}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7C2E4B63-8D52-4F88-9E3B-2A1F6D8C0B42}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8D3F5C74-9E63-4A99-AF4C-3B207E9D1C53}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8D3F5C74-9E63-4A99-AF4C-3B207E9D1C53}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8D3F5C74-9E63-4A99-AF4C-3B207E9D1C53}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8D3F5C74-9E63-4A99-AF4C-3B207E9D1C53}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A537CB4F-996A-4781-A22A-D24859B2EDC6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A537CB4F-996A-4781-A22A-D24859B2EDC6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A537CB4F-996A-4781-A22A-D24859B2EDC6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A537CB4F-996A-4781-A22A-D24859B2EDC6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3D8E2F14-6B7A-4C51-9E2D-5F8A1B0C7D64}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3D8E2F14-6B7A-4C51-9E2D-5F8A1B0C7D64}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3D8E2F14-6B7A-4C51-9E2D-5F8A1B0C7D64}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3D8E2F14-6B7A-4C51-9E2D-5F8A1B0C7D64}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{A537CB4F-996A-4781-A22A-D24859B2EDC6} = {78A1BF9F-3B3F-46F0-A861-672CAA8D4804}
+	EndGlobalSection
+EndGlobal

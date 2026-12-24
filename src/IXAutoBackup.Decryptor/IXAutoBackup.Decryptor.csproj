@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>IXAutoBackup.Decryptor</RootNamespace>
+    <AssemblyName>IXBackupDecryptor</AssemblyName>
+    <Product>IX Backup Decryptor</Product>
+    <AssemblyTitle>IX Backup Decryptor</AssemblyTitle>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Version>1.1.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\IXAutoBackup.Core\IXAutoBackup.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Embed the logo for the window/taskbar icons (exe icon comes from ApplicationIcon). -->
+    <Resource Include="app.ico" />
+  </ItemGroup>
+
+</Project>
