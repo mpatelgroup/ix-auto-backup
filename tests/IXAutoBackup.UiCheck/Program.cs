@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Markup;
 using IXAutoBackup.App;
+using IXAutoBackup.App.Services;
 using IXAutoBackup.App.ViewModels;
 using IXAutoBackup.Core.Models;
 
@@ -36,6 +37,8 @@ internal static class Program
         Check("TaskEditorWindow (edit)", () => Pump(new TaskEditorWindow(task, false)));
         Check("LicenseDialog", () => Pump(new LicenseDialog()));
         Check("MainWindow", () => Pump(new MainWindow()));
+        Check("RestoreWindow", () => Pump(new RestoreWindow()));
+        Check("TrialExpiredWindow", () => Pump(new TrialExpiredWindow()));
         Check("DecryptorWindow", () => Pump(new global::IXAutoBackup.Decryptor.MainWindow()));
 
         CheckTrayIcon();
@@ -44,6 +47,8 @@ internal static class Program
         RenderEditor(task);
         RenderMainWindowProgress();
         RenderSpeedLimitCard();
+        CheckRestoreBehavior();
+        CheckTrialExpiredPopup();
         RenderLicenseDialog();
         RenderDecryptor();
 
@@ -54,6 +59,97 @@ internal static class Program
         Console.Out.Flush();
         Environment.Exit(code);
         return code;
+    }
+
+    /// <summary>Checks the trial-expired pop-up (v1.2.0).</summary>
+    private static void CheckTrialExpiredPopup()
+    {
+        try
+        {
+            var window = new TrialExpiredWindow();
+            window.Show();
+            window.UpdateLayout();
+
+            Expect("trial popup states when the trial ended", () =>
+                ((System.Windows.Controls.TextBlock)window.FindName("TxtEnded")!).Text
+                    .Contains("Trial ended on"));
+            Expect("trial popup offers one-click key entry", () =>
+                ((System.Windows.Controls.Button)window.FindName("BtnEnterKey")!).Content as string ==
+                "Enter license key" &&
+                ((System.Windows.Controls.Button)window.FindName("BtnEnterKey")!).Style ==
+                window.FindResource("AccentButton"));
+            Expect("trial popup has close and get-license buttons", () =>
+                ((System.Windows.Controls.Button)window.FindName("BtnClose")!).Content as string == "Close");
+            Expect("trial popup is topmost so it is never missed", () => window.Topmost);
+
+            window.Close();
+        }
+        catch (Exception ex)
+        {
+            _failures++;
+            Console.WriteLine($"FAIL  trial popup: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Exercises the v1.2.0 restore wizard's selection logic.</summary>
+    private static void CheckRestoreBehavior()
+    {
+        try
+        {
+            // Real tasks make the wizard open in task mode (archive mode is
+            // only the fallback when no task exists).
+            AppServices.Tasks.Load();
+            var window = new RestoreWindow();
+            window.Show();
+            window.UpdateLayout();
+
+            var source = (System.Windows.Controls.ComboBox)window.FindName("CboSource")!;
+            Expect("restore lists every task plus archive mode", () =>
+                source.Items.Count == AppServices.Tasks.Tasks.Count + 1 &&
+                source.Items[source.Items.Count - 1] is string label && label.Contains("Archive"));
+            var hasTasks = source.Items.Count > 1;
+
+            Expect("folder target chosen by default", () =>
+                ((System.Windows.Controls.RadioButton)window.FindName("RdoFolder")!).IsChecked == true);
+            Expect("password box hidden until needed", () =>
+                ((System.Windows.Controls.StackPanel)window.FindName("PnlPassword")!).Visibility ==
+                Visibility.Collapsed);
+
+            var point = (System.Windows.Controls.ComboBox)window.FindName("CboPoint")!;
+            var archiveBox = (System.Windows.Controls.TextBox)window.FindName("TxtArchive")!;
+            var browse = (System.Windows.Controls.Button)window.FindName("BtnBrowseArchive")!;
+
+            // Archive mode swaps the point combo for a file box.
+            source.SelectedIndex = source.Items.Count - 1;
+            window.UpdateLayout();
+            Expect("archive mode shows the file box", () =>
+                archiveBox.Visibility == Visibility.Visible &&
+                point.Visibility == Visibility.Collapsed &&
+                browse.Visibility == Visibility.Visible);
+            Expect("archive mode relabels the row", () =>
+                ((System.Windows.Controls.TextBlock)window.FindName("LblPoint")!).Text == "ARCHIVE FILE");
+
+            // Back to a task: the point combo returns.
+            if (hasTasks)
+            {
+                source.SelectedIndex = 0;
+                window.UpdateLayout();
+                Expect("task mode shows the restore point combo", () =>
+                    point.Visibility == Visibility.Visible &&
+                    archiveBox.Visibility == Visibility.Collapsed);
+            }
+
+            Expect("restore action button present", () =>
+                ((System.Windows.Controls.Button)window.FindName("BtnRestore")!).Content as string ==
+                "Restore");
+
+            window.Close();
+        }
+        catch (Exception ex)
+        {
+            _failures++;
+            Console.WriteLine($"FAIL  restore behavior: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     /// <summary>Renders every tab of the editor to PNGs so layout can be eyeballed.</summary>
@@ -67,7 +163,7 @@ internal static class Program
             editor.UpdateLayout();
 
             var nav = (System.Windows.Controls.ListBox)editor.FindName("NavList")!;
-            string[] tabs = { "general", "files", "schedule", "archive" };
+            string[] tabs = { "general", "files", "schedule", "archive", "verify", "remote" };
             for (var i = 0; i < tabs.Length; i++)
             {
                 nav.SelectedIndex = i;
@@ -198,6 +294,13 @@ internal static class Program
             Expect("check data button is bold", () => checkBtn.FontWeight == FontWeights.Bold);
             Expect("clone and check data start disabled without a selection", () =>
                 !cloneBtn.IsEnabled && !checkBtn.IsEnabled);
+
+            // Restore: opens its own wizard, so it stays enabled always.
+            var restoreBtn = (System.Windows.Controls.Button)window.FindName("BtnRestore")!;
+            Expect("restore button is in the toolbar", () =>
+                restoreBtn.Parent is not null && restoreBtn.Content as string == "Restore");
+            Expect("restore button is bold", () => restoreBtn.FontWeight == FontWeights.Bold);
+            Expect("restore button enabled without a selection", () => restoreBtn.IsEnabled);
 
             // WPF redistributes star column widths in a callback posted at
             // DispatcherPriority.Loaded; a console harness must pump it once or
@@ -403,11 +506,13 @@ internal static class Program
                 ((System.Windows.Controls.CheckBox)editor.FindName("ChkSeparated")!).IsChecked == true);
             Expect("archive-attributes defaults off", () =>
                 ((System.Windows.Controls.CheckBox)editor.FindName("ChkArchiveAttrs")!).IsChecked == false);
-            Expect("VSS checkbox present but disabled", () =>
+            Expect("VSS checkbox present and enabled", () =>
             {
                 var vss = (System.Windows.Controls.CheckBox)editor.FindName("ChkVss")!;
-                return !vss.IsEnabled && vss.Content?.ToString() == "Use Volume Shadow Copies";
+                return vss.IsEnabled && vss.Content?.ToString() == "Use Volume Shadow Copies";
             });
+            Expect("VSS defaults off", () =>
+                ((System.Windows.Controls.CheckBox)editor.FindName("ChkVss")!).IsChecked == false);
 
             // --- extension include / exclude lists ---
             var incList = (System.Windows.Controls.ListBox)editor.FindName("LstIncludeExt")!;
@@ -457,7 +562,8 @@ internal static class Program
                 ((System.Windows.Controls.TextBlock)editor.FindName("BannerName")!).Text == "renamed task");
 
             // --- exactly one panel visible per section ---
-            string[] panelNames = { "PnlGeneral", "PnlFiles", "PnlSchedule", "PnlArchive" };
+            string[] panelNames =
+                { "PnlGeneral", "PnlFiles", "PnlSchedule", "PnlArchive", "PnlVerify", "PnlRemote" };
             for (var i = 0; i < panelNames.Length; i++)
             {
                 nav.SelectedIndex = i;
@@ -470,6 +576,37 @@ internal static class Program
                     ((System.Windows.Controls.TextBlock)editor.FindName("BannerSection")!).Text
                     == panelNames[index].Replace("Pnl", "").ToUpperInvariant());
             }
+
+            // --- verify + remote sections (v1.2.0) ---
+            nav.SelectedIndex = 4;
+            editor.UpdateLayout();
+            var cboVerify = (System.Windows.Controls.ComboBox)editor.FindName("CboVerify")!;
+            var cboReport = (System.Windows.Controls.ComboBox)editor.FindName("CboReport")!;
+            Expect("verify section offers 4 schedules", () => cboVerify.Items.Count == 4);
+            Expect("report section offers 4 formats", () => cboReport.Items.Count == 4);
+            Expect("verify defaults to never", () => cboVerify.SelectedIndex == 0);
+            Expect("report defaults to HTML", () => cboReport.SelectedIndex == 1);
+
+            nav.SelectedIndex = 5;
+            editor.UpdateLayout();
+            var cboRemote = (System.Windows.Controls.ComboBox)editor.FindName("CboRemote")!;
+            Expect("remote section offers none/S3/FTP", () => cboRemote.Items.Count == 3);
+            Expect("no remote copy by default", () => cboRemote.SelectedIndex == 0);
+            Expect("S3 and FTP fields hidden for none", () =>
+                ((FrameworkElement)editor.FindName("PnlS3")!).Visibility == Visibility.Collapsed &&
+                ((FrameworkElement)editor.FindName("PnlFtp")!).Visibility == Visibility.Collapsed);
+            cboRemote.SelectedIndex = 1;
+            editor.UpdateLayout();
+            Expect("choosing S3 reveals the S3 fields", () =>
+                ((FrameworkElement)editor.FindName("PnlS3")!).Visibility == Visibility.Visible &&
+                ((FrameworkElement)editor.FindName("PnlFtp")!).Visibility == Visibility.Collapsed);
+            cboRemote.SelectedIndex = 2;
+            editor.UpdateLayout();
+            Expect("choosing FTP reveals the FTP fields", () =>
+                ((FrameworkElement)editor.FindName("PnlFtp")!).Visibility == Visibility.Visible &&
+                ((FrameworkElement)editor.FindName("PnlS3")!).Visibility == Visibility.Collapsed);
+            cboRemote.SelectedIndex = 0;
+            editor.UpdateLayout();
 
             // --- mirror reveals its own panel on the Archive tab ---
             nav.SelectedIndex = 0;
@@ -506,7 +643,23 @@ internal static class Program
             ((System.Windows.Controls.CheckBox)editor.FindName("ChkIncludeSubdirs")!).IsChecked = false;
             ((System.Windows.Controls.CheckBox)editor.FindName("ChkSeparated")!).IsChecked = false;
             ((System.Windows.Controls.CheckBox)editor.FindName("ChkArchiveAttrs")!).IsChecked = true;
+            ((System.Windows.Controls.CheckBox)editor.FindName("ChkVss")!).IsChecked = true;
             ((System.Windows.Controls.TextBox)editor.FindName("TxtMaxSpeed")!).Text = "2048";
+
+            // v1.2.0 settings: verify after every run, HTML+CSV reports, S3 copy.
+            nav.SelectedIndex = 4;
+            editor.UpdateLayout();
+            ((System.Windows.Controls.ComboBox)editor.FindName("CboVerify")!).SelectedIndex = 1;
+            ((System.Windows.Controls.ComboBox)editor.FindName("CboReport")!).SelectedIndex = 3;
+            nav.SelectedIndex = 5;
+            editor.UpdateLayout();
+            ((System.Windows.Controls.ComboBox)editor.FindName("CboRemote")!).SelectedIndex = 1;
+            editor.UpdateLayout();
+            ((System.Windows.Controls.TextBox)editor.FindName("TxtS3Bucket")!).Text = "bucket-ui";
+            ((System.Windows.Controls.TextBox)editor.FindName("TxtS3AccessKey")!).Text = "AKIDUI";
+            ((System.Windows.Controls.PasswordBox)editor.FindName("PwS3SecretKey")!).Password = "secret-ui";
+            ((System.Windows.Controls.TextBox)editor.FindName("TxtS3Region")!).Text = "eu-central-1";
+
             var okBtn = (System.Windows.Controls.Button)editor.FindName("BtnOk")!;
             try
             {
@@ -530,7 +683,13 @@ internal static class Program
                 ((System.Windows.Controls.CheckBox)saved.FindName("ChkSeparated")!).IsChecked == false);
             Expect("archive-attributes saved", () =>
                 ((System.Windows.Controls.CheckBox)saved.FindName("ChkArchiveAttrs")!).IsChecked == true);
-            Expect("VSS never saved as enabled", () => task.UseVss == false);
+            Expect("VSS saved as enabled", () => task.UseVss == true);
+            Expect("verify schedule saved", () => task.Verify == VerifyMode.AfterEachRun);
+            Expect("report format saved", () => task.Report == ReportFormat.Both);
+            Expect("remote S3 settings saved", () =>
+                task.Remote.Kind == RemoteKind.S3 && task.Remote.Bucket == "bucket-ui" &&
+                task.Remote.AccessKey == "AKIDUI" && task.Remote.SecretKey == "secret-ui" &&
+                task.Remote.Region == "eu-central-1");
             Expect("extension lists saved", () =>
                 task.IncludeExtensions == ".docx;.pdf;.log" && task.ExcludeExtensions == ".tmp");
             Expect("speed limit saved", () =>

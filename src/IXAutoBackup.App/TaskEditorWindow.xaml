@@ -64,6 +64,8 @@
                     <ListBoxItem Content="Files"/>
                     <ListBoxItem Content="Schedule"/>
                     <ListBoxItem Content="Archive"/>
+                    <ListBoxItem Content="Verify"/>
+                    <ListBoxItem Content="Remote"/>
                 </ListBox>
             </Border>
 
@@ -96,8 +98,7 @@
                         <CheckBox x:Name="ChkArchiveAttrs" Content="Use archive attributes"
                                   Margin="0,0,0,7"/>
                         <CheckBox x:Name="ChkVss" Content="Use Volume Shadow Copies"
-                                  IsEnabled="False"
-                                  ToolTip="Volume Shadow Copy requires running as administrator — not available yet."/>
+                                  ToolTip="Backs up open or locked files (Outlook, databases, VMs) from a point-in-time snapshot. Requires running as administrator — without it the run reads live files instead."/>
                     </StackPanel>
                     <TextBlock Text="Disabled tasks stay saved but never run on schedule."
                                Foreground="{StaticResource TextSecondary}" FontSize="11.5"
@@ -297,6 +298,167 @@
                                        Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"/>
                             <CheckBox x:Name="ChkMirrorDelete"
                                       Content="Delete files in destination that no longer exist in source"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Verify panel -->
+                <StackPanel x:Name="PnlVerify" Visibility="Collapsed">
+                    <Border Background="{StaticResource PanelBg}" BorderBrush="{StaticResource Border}"
+                            BorderThickness="1" CornerRadius="6" Padding="14,12">
+                        <StackPanel>
+                            <TextBlock Text="VERIFY BACKUP DATA" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
+                            <TextBlock Text="Runs the Check Data verification automatically and reports missing or damaged files as a desktop notification."
+                                       TextWrapping="Wrap" Foreground="{StaticResource TextSecondary}"
+                                       FontSize="11.5" Margin="0,0,0,10"/>
+                            <ComboBox x:Name="CboVerify" Width="260" HorizontalAlignment="Left"
+                                      SelectedIndex="0" Style="{StaticResource DarkComboBox}">
+                                <ComboBoxItem Content="Never — only with the Check Data button"/>
+                                <ComboBoxItem Content="After every run"/>
+                                <ComboBoxItem Content="Once a day"/>
+                                <ComboBoxItem Content="Once a week"/>
+                            </ComboBox>
+                            <TextBlock Text="Daily/weekly checks run shortly after the app starts and then on schedule, as long as the task has run at least once."
+                                       TextWrapping="Wrap" Foreground="{StaticResource TextSecondary}"
+                                       FontSize="11.5" Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{StaticResource PanelBg}" BorderBrush="{StaticResource Border}"
+                            BorderThickness="1" CornerRadius="6" Padding="14,12" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="RUN REPORTS" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
+                            <TextBlock Text="Writes a report for every run — files, data written, duration, errors, verification and upload results."
+                                       TextWrapping="Wrap" Foreground="{StaticResource TextSecondary}"
+                                       FontSize="11.5" Margin="0,0,0,10"/>
+                            <ComboBox x:Name="CboReport" Width="260" HorizontalAlignment="Left"
+                                      SelectedIndex="1" Style="{StaticResource DarkComboBox}">
+                                <ComboBoxItem Content="No reports"/>
+                                <ComboBoxItem Content="HTML (browser)"/>
+                                <ComboBoxItem Content="CSV (spreadsheet)"/>
+                                <ComboBoxItem Content="HTML + CSV"/>
+                            </ComboBox>
+                            <TextBlock Text="Saved in the reports folder next to the backup data."
+                                       Foreground="{StaticResource TextSecondary}" FontSize="11.5"
+                                       Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Remote panel -->
+                <StackPanel x:Name="PnlRemote" Visibility="Collapsed">
+                    <Border Background="{StaticResource PanelBg}" BorderBrush="{StaticResource Border}"
+                            BorderThickness="1" CornerRadius="6" Padding="14,12">
+                        <StackPanel>
+                            <TextBlock Text="REMOTE COPY" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
+                            <TextBlock Text="After every successful run the backup is also uploaded to this destination — a second copy off this machine. The local copy stays the one Check Data verifies."
+                                       TextWrapping="Wrap" Foreground="{StaticResource TextSecondary}"
+                                       FontSize="11.5" Margin="0,0,0,10"/>
+                            <ComboBox x:Name="CboRemote" Width="360" HorizontalAlignment="Left"
+                                      SelectedIndex="0" Style="{StaticResource DarkComboBox}"
+                                      SelectionChanged="CboRemote_SelectionChanged">
+                                <ComboBoxItem Content="No remote copy — local destination only"/>
+                                <ComboBoxItem Content="S3-compatible (AWS S3, Backblaze B2, MinIO, R2)"/>
+                                <ComboBoxItem Content="FTP / FTPS"/>
+                            </ComboBox>
+
+                            <!-- S3 settings -->
+                            <StackPanel x:Name="PnlS3" Visibility="Collapsed" Margin="0,16,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition/>
+                                        <RowDefinition Height="14"/>
+                                        <RowDefinition/>
+                                        <RowDefinition Height="14"/>
+                                        <RowDefinition/>
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel Grid.Row="0" Grid.Column="0">
+                                        <TextBlock Text="ENDPOINT (OPTIONAL)" FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextSecondary}" Margin="0,0,0,6"/>
+                                        <TextBox x:Name="TxtS3Endpoint"
+                                                 ToolTip="Leave empty for AWS. Backblaze B2: s3.us-west-004.backblazeb2.com"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="0" Grid.Column="2">
+                                        <TextBlock Text="REGION" FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextSecondary}" Margin="0,0,0,6"/>
+                                        <TextBox x:Name="TxtS3Region" Text="us-east-1"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Row="2" Grid.Column="0">
+                                        <TextBlock Text="BUCKET" FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextSecondary}" Margin="0,0,0,6"/>
+                                        <TextBox x:Name="TxtS3Bucket"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2" Grid.Column="2">
+                                        <TextBlock Text="FOLDER PREFIX (OPTIONAL)" FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextSecondary}" Margin="0,0,0,6"/>
+                                        <TextBox x:Name="TxtS3Prefix" ToolTip="e.g. backups/offsite"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Row="4" Grid.Column="0">
+                                        <TextBlock Text="ACCESS KEY ID" FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextSecondary}" Margin="0,0,0,6"/>
+                                        <TextBox x:Name="TxtS3AccessKey"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="4" Grid.Column="2">
+                                        <TextBlock Text="SECRET ACCESS KEY" FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextSecondary}" Margin="0,0,0,6"/>
+                                        <PasswordBox x:Name="PwS3SecretKey"/>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="Credentials are stored in this user's tasks.json (same as the archive password)."
+                                           Foreground="{StaticResource TextSecondary}" FontSize="11"
+                                           Margin="0,10,0,0"/>
+                            </StackPanel>
+
+                            <!-- FTP settings -->
+                            <StackPanel x:Name="PnlFtp" Visibility="Collapsed" Margin="0,16,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition/>
+                                        <RowDefinition Height="14"/>
+                                        <RowDefinition/>
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel Grid.Row="0" Grid.Column="0">
+                                        <TextBlock Text="SERVER" FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextSecondary}" Margin="0,0,0,6"/>
+                                        <TextBox x:Name="TxtFtpHost" ToolTip="ftp.example.com or 192.168.1.10:21"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="0" Grid.Column="2">
+                                        <TextBlock Text="ROOT FOLDER" FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextSecondary}" Margin="0,0,0,6"/>
+                                        <TextBox x:Name="TxtFtpRoot" ToolTip="Remote folder the backups go into"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Row="2" Grid.Column="0">
+                                        <TextBlock Text="USER" FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextSecondary}" Margin="0,0,0,6"/>
+                                        <TextBox x:Name="TxtFtpUser"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2" Grid.Column="2">
+                                        <TextBlock Text="PASSWORD" FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextSecondary}" Margin="0,0,0,6"/>
+                                        <PasswordBox x:Name="PwFtpPassword"/>
+                                    </StackPanel>
+                                </Grid>
+                                <CheckBox x:Name="ChkFtpSsl" Content="Use TLS (FTPS — encrypted login and transfer)"
+                                          IsChecked="True" Margin="0,12,0,0"/>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </StackPanel>

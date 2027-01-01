@@ -53,7 +53,7 @@ public partial class MainWindow : Window
         if (LicenseGate.Status.IsLocked && !_lockPromptShown && IsVisible)
         {
             _lockPromptShown = true;
-            ShowLicenseDialog();
+            TrialExpiredWindow.ShowOnce(this);
         }
         else if (!LicenseGate.Status.IsLocked)
         {
@@ -312,16 +312,10 @@ public partial class MainWindow : Window
 
     private void BtnLicense_Click(object sender, RoutedEventArgs e) => ShowLicenseDialog();
 
-    private void BtnWebsite_Click(object sender, RoutedEventArgs e)
+    private void BtnRestore_Click(object sender, RoutedEventArgs e)
     {
-        try
-        {
-            Process.Start(new ProcessStartInfo("https://ixsystems.in") { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            AppendSystemLog($"Could not open website: {ex.Message}");
-        }
+        var dialog = new RestoreWindow { Owner = this };
+        dialog.ShowDialog();
     }
 
     private void BtnOpen_Click(object sender, RoutedEventArgs e)

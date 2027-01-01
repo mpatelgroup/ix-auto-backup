@@ -32,9 +32,28 @@ public static class Scheduler
                 continue;
             if (AppServices.Run.IsRunning(task.Id))
                 continue;
-            if (!ScheduleEvaluator.IsDue(task.Schedule, LastRunLocal(task), now))
-                continue;
-            _ = AppServices.Run.RunAsync(task);
+
+            if (ScheduleEvaluator.IsDue(task.Schedule, LastRunLocal(task), now))
+                _ = AppServices.Run.RunAsync(task);
+
+            // Daily/weekly verification: due once per day/week since the last
+            // check (or since the first run when it never checked).
+            if (task.Verify is VerifyMode.Daily or VerifyMode.Weekly &&
+                !AppServices.Run.IsVerifying(task.Id) &&
+                !AppServices.Run.IsRunning(task.Id)) // a run may just have been started above
+            {
+                var state = LastState(task);
+                if (state?.LastRunUtc is not null)
+                {
+                    var last = state.LastVerifyUtc ?? state.LastRunUtc;
+                    var age = DateTime.UtcNow - last.Value;
+                    var due = task.Verify == VerifyMode.Daily
+                        ? age >= TimeSpan.FromHours(24)
+                        : age >= TimeSpan.FromDays(7);
+                    if (due)
+                        _ = AppServices.Run.VerifyAsync(task);
+                }
+            }
         }
     }
 
@@ -44,6 +63,18 @@ public static class Scheduler
         {
             var state = StateStore.Load(StateStore.GetTaskDir(task));
             return state.LastRunUtc?.ToLocalTime();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static TaskState? LastState(BackupTask task)
+    {
+        try
+        {
+            return StateStore.Load(StateStore.GetTaskDir(task));
         }
         catch
         {

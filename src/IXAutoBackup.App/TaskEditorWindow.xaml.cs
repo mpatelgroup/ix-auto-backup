@@ -13,7 +13,7 @@ public partial class TaskEditorWindow : Window
 {
     private readonly BackupTask _task;
 
-    private static readonly string[] SectionNames = { "General", "Files", "Schedule", "Archive" };
+    private static readonly string[] SectionNames = { "General", "Files", "Schedule", "Archive", "Verify", "Remote" };
 
     public TaskEditorWindow(BackupTask task, bool isNew)
     {
@@ -51,6 +51,12 @@ public partial class TaskEditorWindow : Window
         PwPassword.Password = task.Password ?? "";
         ChkMirrorDelete.IsChecked = task.MirrorDelete;
 
+        ChkVss.IsChecked = task.UseVss;
+        CboVerify.SelectedIndex = Math.Clamp((int)task.Verify, 0, 3);
+        CboReport.SelectedIndex = Math.Clamp((int)task.Report, 0, 3);
+        LoadRemote(task.Remote);
+        UpdateRemoteUi();
+
         UpdateTypeUi();
         UpdateScheduleUi();
         UpdateEncryptUi();
@@ -73,6 +79,8 @@ public partial class TaskEditorWindow : Window
         PnlFiles.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
         PnlSchedule.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
         PnlArchive.Visibility = index == 3 ? Visibility.Visible : Visibility.Collapsed;
+        PnlVerify.Visibility = index == 4 ? Visibility.Visible : Visibility.Collapsed;
+        PnlRemote.Visibility = index == 5 ? Visibility.Visible : Visibility.Collapsed;
 
         BannerSection.Text = SectionNames[index].ToUpperInvariant();
         UpdateFooter();
@@ -82,10 +90,12 @@ public partial class TaskEditorWindow : Window
     {
         FooterHint.Text = NavList.SelectedIndex switch
         {
-            0 => "Name, group, type, filters and speed limit",
+            0 => "Name, group, type, filters, VSS and speed limit",
             1 => "What to back up, and where to",
             2 => "When the backup runs",
             3 => "Compression, encryption, mirror",
+            4 => "Automatic verification and run reports",
+            5 => "Upload each finished run to S3 or FTP",
             _ => ""
         };
     }
@@ -213,6 +223,38 @@ public partial class TaskEditorWindow : Window
     {
         if (!IsLoaded) return;
         UpdateEncryptUi();
+    }
+
+    // ---------- verify / remote ----------
+
+    private void CboRemote_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        UpdateRemoteUi();
+    }
+
+    private void UpdateRemoteUi()
+    {
+        var kind = (RemoteKind)Math.Max(0, CboRemote.SelectedIndex);
+        PnlS3.Visibility = kind == RemoteKind.S3 ? Visibility.Visible : Visibility.Collapsed;
+        PnlFtp.Visibility = kind == RemoteKind.Ftp ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void LoadRemote(RemoteConfig? remote)
+    {
+        var cfg = remote ?? new RemoteConfig();
+        CboRemote.SelectedIndex = Math.Clamp((int)cfg.Kind, 0, 2);
+        TxtS3Endpoint.Text = cfg.Endpoint;
+        TxtS3Region.Text = string.IsNullOrWhiteSpace(cfg.Region) ? "us-east-1" : cfg.Region;
+        TxtS3Bucket.Text = cfg.Bucket;
+        TxtS3Prefix.Text = cfg.Prefix;
+        TxtS3AccessKey.Text = cfg.AccessKey;
+        PwS3SecretKey.Password = cfg.SecretKey ?? "";
+        TxtFtpHost.Text = cfg.Endpoint;
+        TxtFtpRoot.Text = cfg.Bucket;
+        TxtFtpUser.Text = cfg.AccessKey;
+        PwFtpPassword.Password = cfg.SecretKey ?? "";
+        ChkFtpSsl.IsChecked = cfg.UseSsl;
     }
 
     // ---------- extension lists ----------
@@ -365,13 +407,77 @@ public partial class TaskEditorWindow : Window
             return;
         }
 
+        // Remote
+        var remoteKind = (RemoteKind)Math.Max(0, CboRemote.SelectedIndex);
+        if (remoteKind == RemoteKind.S3)
+        {
+            if (TxtS3Bucket.Text.Trim().Length == 0)
+            {
+                Fail("Please enter the S3 bucket name.");
+                GotoSection(5);
+                return;
+            }
+            if (TxtS3AccessKey.Text.Trim().Length == 0 || PwS3SecretKey.Password.Length == 0)
+            {
+                Fail("Please enter the S3 access key id and secret access key.");
+                GotoSection(5);
+                return;
+            }
+        }
+        else if (remoteKind == RemoteKind.Ftp)
+        {
+            if (TxtFtpHost.Text.Trim().Length == 0)
+            {
+                Fail("Please enter the FTP server (host or host:port).");
+                GotoSection(5);
+                return;
+            }
+            if (TxtFtpRoot.Text.Trim().Length == 0)
+            {
+                Fail("Please enter the remote root folder for the FTP uploads.");
+                GotoSection(5);
+                return;
+            }
+            if (TxtFtpUser.Text.Trim().Length == 0)
+            {
+                Fail("Please enter the FTP user name.");
+                GotoSection(5);
+                return;
+            }
+        }
+
         _task.Name = name;
         _task.Group = group;
         _task.Enabled = ChkEnabled.IsChecked == true;
         _task.IncludeSubdirs = ChkIncludeSubdirs.IsChecked == true;
         _task.SeparatedBackups = ChkSeparated.IsChecked == true;
         _task.UseArchiveAttributes = ChkArchiveAttrs.IsChecked == true;
-        _task.UseVss = false; // checkbox is disabled; reserved for a future VSS implementation
+        _task.UseVss = ChkVss.IsChecked == true;
+        _task.Verify = (VerifyMode)Math.Max(0, CboVerify.SelectedIndex);
+        _task.Report = (ReportFormat)Math.Max(0, CboReport.SelectedIndex);
+        _task.Remote = remoteKind switch
+        {
+            RemoteKind.S3 => new RemoteConfig
+            {
+                Kind = RemoteKind.S3,
+                Endpoint = TxtS3Endpoint.Text.Trim(),
+                Bucket = TxtS3Bucket.Text.Trim(),
+                Prefix = TxtS3Prefix.Text.Trim(),
+                AccessKey = TxtS3AccessKey.Text.Trim(),
+                SecretKey = PwS3SecretKey.Password,
+                Region = string.IsNullOrWhiteSpace(TxtS3Region.Text) ? "us-east-1" : TxtS3Region.Text.Trim()
+            },
+            RemoteKind.Ftp => new RemoteConfig
+            {
+                Kind = RemoteKind.Ftp,
+                Endpoint = TxtFtpHost.Text.Trim(),
+                Bucket = TxtFtpRoot.Text.Trim(),
+                AccessKey = TxtFtpUser.Text.Trim(),
+                SecretKey = PwFtpPassword.Password,
+                UseSsl = ChkFtpSsl.IsChecked == true
+            },
+            _ => new RemoteConfig()
+        };
         _task.IncludeExtensions = string.Join(";", LstIncludeExt.Items.Cast<string>());
         _task.ExcludeExtensions = string.Join(";", LstExcludeExt.Items.Cast<string>());
         _task.MaxSpeedKBps = maxSpeed;

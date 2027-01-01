@@ -4,6 +4,7 @@ using IXAutoBackup.Core.Encryption;
 using IXAutoBackup.Core.Models;
 using IXAutoBackup.Core.State;
 using IXAutoBackup.Core.Util;
+using IXAutoBackup.Core.Vss;
 
 namespace IXAutoBackup.Core.Engine;
 
@@ -17,6 +18,12 @@ public sealed class BackupResult
     public string OutputPath { get; set; } = "";
     public string Message { get; set; } = "";
     public TimeSpan Duration { get; set; }
+
+    /// <summary>UTC timestamp the run started at (used by run reports).</summary>
+    public DateTime StartedUtc { get; set; }
+
+    /// <summary>Source paths that failed to copy this run (used by run reports).</summary>
+    public List<string> FailedFiles { get; } = new();
 }
 
 /// <summary>
@@ -30,16 +37,27 @@ public sealed record BackupProgress(int Percent, int FilesDone, int FilesTotal,
 
 public sealed class BackupEngine
 {
-    private sealed record SourceFile(string Root, string FullPath, FileMeta Meta);
+    /// <summary>
+    /// One source file. <see cref="FullPath"/> is always the original path
+    /// (what the snapshot records and a restore writes back); <see cref="Read"/>
+    /// is the path to read the bytes from — the Volume Shadow Copy device path
+    /// when VSS is active, otherwise the same as FullPath.
+    /// </summary>
+    private sealed record SourceFile(string Root, string FullPath, FileMeta Meta, string? ReadPath = null)
+    {
+        public string Read => ReadPath ?? FullPath;
+    }
 
     public BackupResult Run(BackupTask task, Action<string>? log = null, RunHandle? handle = null,
         CancellationToken cancellationToken = default, Action<BackupProgress>? progress = null)
     {
         var result = new BackupResult();
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        result.StartedUtc = DateTime.UtcNow;
         int copied = 0, skipped = 0, errors = 0;
         long bytes = 0;
         var failedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        VssSnapshot? vss = null;
 
         try
         {
@@ -65,6 +83,17 @@ public sealed class BackupEngine
             if (sources.Count == 0)
                 return Fail(result, log, "No valid source folders found.");
 
+            // VSS: freeze the source volumes before scanning so locked/open
+            // files can be read and the recorded metadata matches the bytes
+            // that are copied. Without elevation TryCreate explains itself
+            // through the log and the run proceeds on live files.
+            if (task.UseVss)
+            {
+                vss = VssSnapshot.TryCreate(sources, log, out var vssWarning);
+                if (vss is null && vssWarning is not null)
+                    log?.Invoke(vssWarning);
+            }
+
             var taskDir = Path.Combine(Path.GetFullPath(task.Destination), PathUtil.SanitizeFileName(task.Name));
             Directory.CreateDirectory(taskDir);
             var state = StateStore.Load(taskDir);
@@ -77,9 +106,14 @@ public sealed class BackupEngine
             var current = new Dictionary<string, SourceFile>(StringComparer.OrdinalIgnoreCase);
             foreach (var root in sources)
             {
-                foreach (var file in PathUtil.EnumerateFiles(root, task.IncludeSubdirs))
+                // With VSS active the enumeration walks the snapshot (frozen
+                // metadata, deleted-after-snapshot files still visible) while
+                // every recorded key stays the original path.
+                var scanRoot = vss?.Map(root) ?? root;
+                foreach (var file in PathUtil.EnumerateFiles(scanRoot, task.IncludeSubdirs))
                 {
-                    if (!filter.Matches(file))
+                    var original = vss?.Unmap(file) ?? file;
+                    if (!filter.Matches(original))
                     {
                         filteredOut++;
                         continue;
@@ -87,12 +121,12 @@ public sealed class BackupEngine
                     try
                     {
                         var info = new FileInfo(file);
-                        current[file] = new SourceFile(root, file, new FileMeta
+                        current[original] = new SourceFile(root, original, new FileMeta
                         {
                             Size = info.Length,
                             MTimeUtcTicks = info.LastWriteTimeUtc.Ticks,
                             ArchiveSet = (info.Attributes & FileAttributes.Archive) != 0
-                        });
+                        }, vss is null ? null : file);
                     }
                     catch { /* file vanished or locked during scan */ }
                 }
@@ -340,7 +374,7 @@ public sealed class BackupEngine
                                 CheckControl(handle, cancellationToken);
                                 try
                                 {
-                                    using var source = File.OpenRead(sf.FullPath);
+                                    using var source = File.OpenRead(sf.Read);
                                     var entryName = PathUtil.EntryPath(sf.Root, sf.FullPath, multiple).Replace('\\', '/');
                                     var entry = zip.CreateEntry(entryName, CompressionLevel.Optimal);
                                     using var entryStream = entry.Open();
@@ -493,6 +527,8 @@ public sealed class BackupEngine
                 : $"Completed with {errors} error(s): {copied} file(s), {PathUtil.FormatBytes(bytes)}{speedNote}";
             state.LastResult = result.Message;
             StateStore.Save(taskDir, state);
+            foreach (var f in failedFiles)
+                result.FailedFiles.Add(f);
             log?.Invoke(result.Message);
             return result;
         }
@@ -510,6 +546,11 @@ public sealed class BackupEngine
             log?.Invoke(result.Message);
             return result;
         }
+        finally
+        {
+            // Shadow copies live only for the duration of the run.
+            vss?.Dispose();
+        }
     }
 
     private static void CopyOne(SourceFile sf, string dest, RunHandle? handle, CancellationToken ct,
@@ -520,7 +561,7 @@ public sealed class BackupEngine
             Directory.CreateDirectory(dir);
         try
         {
-            using var source = File.OpenRead(sf.FullPath);
+            using var source = File.OpenRead(sf.Read);
             using var output = File.Create(dest);
             CopyWithControl(source, output, handle, ct, onChunk, throttle);
             if (output.Length != sf.Meta.Size)

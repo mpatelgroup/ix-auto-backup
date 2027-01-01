@@ -19,6 +19,9 @@ public sealed class TaskState
     public DateTime? LastRunUtc { get; set; }
     public string LastResult { get; set; } = "";
 
+    /// <summary>When automatic verification last ran (drives Daily/Weekly schedules).</summary>
+    public DateTime? LastVerifyUtc { get; set; }
+
     /// <summary>
     /// JSON deserialization creates dictionaries with the default (case-sensitive)
     /// comparer; rebuild them case-insensitive so Windows paths match reliably.

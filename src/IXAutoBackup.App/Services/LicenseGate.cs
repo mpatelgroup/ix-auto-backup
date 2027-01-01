@@ -49,6 +49,9 @@ public static class LicenseGate
     private static string FirstRunFile => Path.Combine(AppServices.DataDir, "first-run.txt");
     private static string LicenseFile => Path.Combine(AppServices.DataDir, "license.key");
 
+    /// <summary>Date the trial ends: first run + <see cref="TrialDays"/>.</summary>
+    public static DateTime TrialEndDate => ReadFirstRunDate().AddDays(TrialDays);
+
     private static readonly LicenseValidator Validator = new(PublicKeyPem);
 
     /// <summary>Recomputes the status; raises <see cref="StatusChanged"/> when it changed.</summary>

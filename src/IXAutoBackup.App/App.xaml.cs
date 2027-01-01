@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Threading;
 using IXAutoBackup.App.Services;
+using IXAutoBackup.Core.Models;
 using IXAutoBackup.Core.Updating;
 
 namespace IXAutoBackup.App;
@@ -24,6 +25,10 @@ public partial class App : Application
 
         AppServices.Tasks.Load();
         AppServices.Run.Log += LogFile.Append;
+        // Failed run / failed verification / failed upload → tray balloon.
+        AppServices.Run.Failed += OnTaskFailed;
+        // Trial flips to expired at midnight while running → popup once.
+        LicenseGate.StatusChanged += OnLicenseStatusChanged;
         LogFile.Append($"IX Auto Backup started ({AppServices.Tasks.Tasks.Count} task(s) loaded).");
 
         CreateTrayIcon();
@@ -52,7 +57,17 @@ public partial class App : Application
             LogFile.Append("Started hidden — running in the tray only.");
         else
             window.Show();
+
+        // Trial already over → pop up once per session, hidden start or not.
+        if (LicenseGate.Status.IsLocked)
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,
+                () => TrialExpiredWindow.ShowOnce(window));
     }
+
+    /// <summary>The trial ended (or a key was deactivated) while running.</summary>
+    private void OnLicenseStatusChanged() =>
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,
+            () => TrialExpiredWindow.ShowOnce(Current.MainWindow));
 
     protected override void OnExit(ExitEventArgs e)
     {
@@ -99,16 +114,29 @@ public partial class App : Application
         Current.Shutdown();
     }
 
-    /// <summary>Balloon in the tray — used by the update flow, never throws.</summary>
-    public static void ShowTrayBalloon(string title, string text)
+    /// <summary>Balloon in the tray — used by the update and failure flows, never throws.</summary>
+    public static void ShowTrayBalloon(string title, string text, bool error = false)
     {
         if (Current is not App app || app._tray is null)
             return;
         try
         {
-            app._tray.ShowBalloonTip(8000, title, text, System.Windows.Forms.ToolTipIcon.Info);
+            app._tray.ShowBalloonTip(8000, title, text,
+                error ? System.Windows.Forms.ToolTipIcon.Error
+                      : System.Windows.Forms.ToolTipIcon.Info);
         }
         catch { /* balloons are best effort */ }
+    }
+
+    /// <summary>
+    /// Desktop notification for a failed backup, a failed verification or a
+    /// failed remote upload — always logged as well, so nothing is lost when
+    /// the balloon has already timed out.
+    /// </summary>
+    private static void OnTaskFailed(BackupTask task, string reason)
+    {
+        LogFile.Append($"[{task.Name}] NOTIFICATION: {reason}");
+        ShowTrayBalloon($"IX Auto Backup — {task.Name}", reason, error: true);
     }
 
     private void OnUpdateCheckTick(object? sender, EventArgs e)

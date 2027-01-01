@@ -19,17 +19,23 @@ Built with **C# / .NET 8 / WPF**.
 | Run control | **Pause/Resume** and **Stop** buttons for running tasks — checked between 1 MB chunks, so stop is responsive even on huge files; a stopped run leaves no partial dated folder behind |
 | Task clone | **Clone** button — duplicates the selected task with a fresh Id and a "(copy)" name; sources and schedule are deep-copied, so editing the clone never touches the original |
 | Check data | **Check Data** button — verifies every file the task's state records against the destination (folder runs, ZIP and encrypted `.ixb` archives; archives are decrypted to a temp file first), reports missing / wrong-size / unreadable files plus how many source files changed since the last run — what the next run would copy |
+| Scheduled verify | Per-task **Verify** schedule — *Never / After every run / Once a day / Once a week*: re-runs the Check Data verification automatically after the backup (daily/weekly checks fire shortly after app start, then on schedule) and reports the outcome |
+| Failure alerts | A failed run — or a verification that finds problems — pops a **desktop notification** balloon from the tray icon |
+| Restore | **Restore** button opens the restore wizard: pick a task's dated/fixed/mirror folder or any `.zip`/`.ixb` archive, put files back **to their original locations** (mapped through the recorded snapshots) or into any chosen folder; overwrite control, password prompt for `.ixb`, live progress and a problem list |
+| Volume Shadow Copy | **Use Volume Shadow Copies** takes a real volume snapshot before the run (PowerShell `Win32_ShadowCopy`, elevated mode) so open/in-use files are backed up consistently; without admin it falls back to live files and says so in the log |
+| Remote copy | Optional **post-run upload** to an **S3-compatible** bucket (AWS S3, Backblaze B2, MinIO, Cloudflare R2 — hand-rolled SigV4, virtual-host or path-style) or **FTP/FTPS**; identical remote objects are skipped by size check, credentials stored in tasks.json; the local copy stays the one Check Data verifies |
+| Run reports | Per-task **Report** format — *None / HTML / CSV / HTML + CSV*: a styled report for every run (files, data written, duration, errors, verification + upload results) in `<task>\reports\`; failed runs get a report too |
 | Auto-update | Checks **GitHub Releases** ~25 s after start and once a day (plus tray menu → **Check for updates**), downloads the matching `IXAutoBackup-x64/x86.exe`, verifies size + SHA-256, swaps it in without admin rights and restarts — waiting for any running backup to finish first; portable installs get a link to the releases page |
 | Progress | Live **percentage status** in the task list: the badge reads `Running 45%` / `Paused 62%` and a thin bar fills underneath — driven by bytes copied (file count when the selection is empty), reported on every completed percent or at least 3×/s so the readout stays live during one huge file; a **MB/s speed readout** sits next to the bar (hidden while paused) and the log gets a line every 10% |
 | Speed limit | Optional per-task **copy speed cap in KB/s** (General tab, `0` = unlimited). The engine keeps a running byte budget and sleeps only what is owed between 1 MB chunks, so the average stays at the cap instead of bursting; sleeps are sliced at 100 ms with a control check so Pause/Stop stay instant |
-| Task editor | Cobian-style dialog: **left category sidebar** (General / Files / Schedule / Archive) with a **live banner** showing the task name, grouped settings cards, and backup-type radios; validation jumps to the section that needs fixing |
-| General options | Cobian's five checkboxes: **Enabled**, **Include subdirectories**, **Create new separated backups**, **Use archive attributes**, **Use Volume Shadow Copies** (shown disabled — needs admin) |
+| Task editor | Cobian-style dialog: **left category sidebar** (General / Files / Schedule / Archive / Verify / Remote) with a **live banner** showing the task name, grouped settings cards, and backup-type radios; validation jumps to the section that needs fixing |
+| General options | Cobian's five checkboxes: **Enabled**, **Include subdirectories**, **Create new separated backups**, **Use archive attributes**, **Use Volume Shadow Copies** (real snapshot when elevated, live-file fallback otherwise) |
 | File extension filters | General tab lists for **Include only** / **Do not include** extensions (e.g. `.docx`, `*.pdf`, `txt` — comma or space separated). Applied during the source scan, exclusion always wins; empty include = every file |
 | Change detection | Size + mtime snapshot by default; **Use archive attributes** switches delta backups to the `FILE_ATTRIBUTE_ARCHIVE` bit and clears it after a successful copy |
 | Groups | Optional **group** per task — shown as its own column in the task list, picked from existing groups (or typed free-form) in the editor |
-| Branding | ixsystems.in logo as the executable and window icon (`app.ico`, multi-size 16–256 px) + **ixsystems.in** website link in the toolbar and tray menu |
+| Branding | ixsystems.in logo as the executable and window icon (`app.ico`, multi-size 16–256 px) + **ixsystems.in** website link in the tray menu |
 | Look & feel | **Light (white) theme** throughout — task list, task editor, license dialog and title bars, with the red ixsystems.in accent; **red-bordered buttons with bold text** and dark-black fonts |
-| Licensing | 30-day trial (all features), then a lock screen; RSA-256-signed offline license keys valid for **365 days**; About/License dialog with activate/deactivate |
+| Licensing | 30-day trial (all features), then a lock screen; when the trial ends a **Trial expired pop-up** appears — at start-up (even when started hidden) and the day it expires — with one-click key entry and a Get-a-license link; RSA-256-signed offline license keys valid for **365 days**; About/License dialog with activate/deactivate |
 | State | Per-task `state.json` stores file snapshots (size + mtime) that drive incremental/differential selection |
 | Logging | On-screen log + daily log files in `%APPDATA%\IXAutoBackup\logs\` |
 
@@ -41,6 +47,7 @@ Destination layout per task:
     20261216_093000_full\   # dated run folders (plain copies)
     20261216_093000_full.zip / .ixb
     mirror\                 # mirror-mode target
+    reports\                # HTML / CSV run reports (when enabled)
 ```
 
 ## Build & run
@@ -52,8 +59,8 @@ dotnet build IXAutoBackup.sln
 dotnet run --project src\IXAutoBackup.App
 ```
 
-Smoke tests (engine + scheduler + licensing + extractor + clone + data check + destination self-healing + update channel, 212 checks) and UI checks (79 —
-loads every window, drives the tabbed task editor, and renders each window to
+Smoke tests (engine + scheduler + licensing + extractor + clone + data check + destination self-healing + update channel + run reports + restore + SigV4/S3 upload + VSS, 273 checks) and UI checks (115 —
+loads every window (including the restore wizard and trial-expired pop-up), drives the six-section task editor, and renders each window to
 PNG for visual verification):
 
 ```powershell

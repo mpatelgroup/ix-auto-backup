@@ -17,6 +17,74 @@ public enum ScheduleMode
     OnStartup = 4
 }
 
+/// <summary>When "Check Data" verification runs automatically for a task.</summary>
+public enum VerifyMode
+{
+    Never = 0,
+    AfterEachRun = 1,
+    Daily = 2,
+    Weekly = 3
+}
+
+/// <summary>Report file format written after each run.</summary>
+public enum ReportFormat
+{
+    None = 0,
+    Html = 1,
+    Csv = 2,
+    Both = 3
+}
+
+/// <summary>Kind of remote destination a successful run is uploaded to.</summary>
+public enum RemoteKind
+{
+    None = 0,
+    S3 = 1,
+    Ftp = 2
+}
+
+/// <summary>
+/// Optional remote copy target: after a successful local run the backup is
+/// also uploaded here. The local destination stays authoritative — Check Data
+/// and self-healing always work against the local copy.
+/// </summary>
+public sealed class RemoteConfig
+{
+    public RemoteKind Kind { get; set; } = RemoteKind.None;
+
+    /// <summary>S3 endpoint (empty = https://s3.{Region}.amazonaws.com) or FTP host[:port].</summary>
+    public string Endpoint { get; set; } = "";
+
+    /// <summary>S3 bucket name, or the remote root folder for FTP.</summary>
+    public string Bucket { get; set; } = "";
+
+    /// <summary>Optional key/folder prefix inside the bucket or FTP root.</summary>
+    public string Prefix { get; set; } = "";
+
+    /// <summary>S3 access key id, or FTP user name.</summary>
+    public string AccessKey { get; set; } = "";
+
+    /// <summary>S3 secret access key, or FTP password. Stored in tasks.json like the archive password.</summary>
+    public string SecretKey { get; set; } = "";
+
+    public string Region { get; set; } = "us-east-1";
+
+    /// <summary>FTP only: use explicit TLS (FTPS).</summary>
+    public bool UseSsl { get; set; } = true;
+
+    public RemoteConfig Clone() => new()
+    {
+        Kind = Kind,
+        Endpoint = Endpoint,
+        Bucket = Bucket,
+        Prefix = Prefix,
+        AccessKey = AccessKey,
+        SecretKey = SecretKey,
+        Region = Region,
+        UseSsl = UseSsl
+    };
+}
+
 public sealed class ScheduleConfig
 {
     public ScheduleMode Mode { get; set; } = ScheduleMode.Manual;
@@ -77,6 +145,15 @@ public sealed class BackupTask
     /// </summary>
     public int MaxSpeedKBps { get; set; }
 
+    /// <summary>Automatic "Check Data" verification (see <see cref="VerifyMode"/>).</summary>
+    public VerifyMode Verify { get; set; } = VerifyMode.Never;
+
+    /// <summary>Report file format written after each run.</summary>
+    public ReportFormat Report { get; set; } = ReportFormat.Html;
+
+    /// <summary>Optional remote copy target; <see cref="RemoteKind.None"/> = local only.</summary>
+    public RemoteConfig Remote { get; set; } = new();
+
     /// <summary>
     /// Independent copy with a fresh <see cref="Id"/> — lists and the schedule
     /// are deep-copied so editing the clone never touches the original.
@@ -107,6 +184,9 @@ public sealed class BackupTask
         UseVss = UseVss,
         IncludeExtensions = IncludeExtensions,
         ExcludeExtensions = ExcludeExtensions,
-        MaxSpeedKBps = MaxSpeedKBps
+        MaxSpeedKBps = MaxSpeedKBps,
+        Verify = Verify,
+        Report = Report,
+        Remote = (Remote ?? new RemoteConfig()).Clone()
     };
 }
